@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>笔迹工坊 · iPad 手写造字</title>
+  <link rel="stylesheet" href="/static/style.css?v=3" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-badge">笔</div>
+        <div class="brand-meta">
+          <div class="brand-title">笔迹工坊 <span class="brand-sub">iPad 手写造字</span></div>
+          <div class="sync-pill" id="syncPill">
+            <span class="sync-dot" id="syncDot"></span>
+            <span id="syncText">已实时连接 Mac</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="progress-chip" id="totalProgressChip" title="累计已自动保存到 Mac 的字数">
+          已写 <strong id="totalSavedCount">0</strong> 字
+        </div>
+        <button class="btn btn-soft" id="btnConnectModal" type="button">📱 扫码连接</button>
+        <button class="btn btn-primary" id="btnOpenBuild" type="button">✨ 生成字体</button>
+      </div>
+    </header>
+
+    <!-- Category Tabs -->
+    <nav class="pack-tabs" id="packTabs" aria-label="字表分组"></nav>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left / Main Writing Stage -->
+      <section class="stage-card">
+        <!-- Character header & quick controls -->
+        <div class="stage-header">
+          <div class="current-char-info">
+            <span class="char-badge" id="currentCharBadge">0</span>
+            <div class="char-meta">
+              <div class="char-label" id="currentCharTitle">数字 · 0</div>
+              <div class="char-sub" id="currentPackProgress">当前分组 0 / 10</div>
+            </div>
+          </div>
+
+          <div class="stage-toggles">
+            <button class="chip-toggle active" id="toggleGuide" type="button" title="显示或隐藏淡色描红参考字">描红参考</button>
+            <button class="chip-toggle" id="togglePencilOnly" type="button" title="开启后只响应 Apple Pencil，手掌可放心靠在屏幕上">防误触: 关</button>
+            <button class="chip-toggle" id="toggleSkipDone" type="button" title="点下一字时自动跳过已经写过的字">跳已写</button>
+            <button class="chip-toggle" id="toggleSound" type="button" title="轻柔解压翻页音效">音效</button>
+          </div>
+        </div>
+
+        <!-- Custom Text Extractor Bar (shown only on custom tab) -->
+        <div class="custom-bar hidden" id="customBar">
+          <textarea id="customTextInput" rows="2" placeholder="粘贴你的小红书标题、名字或口播文案，自动抽出还没亲笔写过的字..."></textarea>
+          <div class="custom-bar-actions">
+            <span class="custom-hint" id="customHint">自动去重，只挑你还没写的字补齐</span>
+            <button class="btn btn-soft btn-sm" id="btnApplyCustom" type="button">提取字表</button>
+          </div>
+        </div>
+
+        <!-- Writing Canvas Wrapper -->
+        <div class="canvas-stage">
+          <div class="paper-frame" id="paperFrame">
+            <!-- Guide & Reference Canvas (bottom layer) -->
+            <canvas id="guideCanvas" width="600" height="600"></canvas>
+            <!-- Interactive Ink Canvas (top layer) -->
+            <canvas id="drawCanvas" width="600" height="600"></canvas>
+            <div class="saved-toast" id="savedToast">已存 Mac ✓</div>
+          </div>
+        </div>
+
+        <!-- Brush Bar -->
+        <div class="brush-bar">
+          <div class="brush-presets" id="brushPresets">
+            <button class="brush-btn active" data-preset="fountain" type="button">圆润钢笔</button>
+            <button class="brush-btn" data-preset="calligraphy" type="button">秀丽笔</button>
+            <button class="brush-btn" data-preset="marker" type="button">马克笔</button>
+            <button class="brush-btn" data-preset="fineliner" type="button">细签字笔</button>
+          </div>
+          <label class="slider-group">
+            <span>粗细</span>
+            <input type="range" id="brushSizeSlider" min="10" max="42" step="1" value="22" />
+            <span class="slider-val" id="brushSizeVal">22</span>
+          </label>
+        </div>
+
+        <!-- Big Ergonomic Action Bar -->
+        <div class="action-bar">
+          <div class="action-left">
+            <button class="btn btn-outline btn-lg" id="btnUndo" type="button">↩ 撤销</button>
+            <button class="btn btn-outline btn-lg" id="btnClear" type="button">🗑 重写</button>
+          </div>
+          <div class="action-right">
+            <button class="btn btn-soft btn-lg" id="btnPrev" type="button">← 上一字</button>
+            <button class="btn btn-primary btn-lg btn-next" id="btnNext" type="button">下一字 →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Character Grid + Live Preview -->
+      <aside class="side-column">
+        <!-- Character Grid Card -->
+        <section class="panel-card grid-card">
+          <div class="panel-head">
+            <div class="panel-title" id="gridPackTitle">当前字表</div>
+            <div class="panel-stat" id="gridPackStat">0 / 10</div>
+          </div>
+          <div class="char-grid" id="charGrid"></div>
+        </section>
+
+        <!-- Instant Live Preview Card -->
+        <section class="panel-card preview-card">
+          <div class="panel-head">
+            <div class="panel-title">实时打字预览</div>
+            <div class="preview-mode-badge" id="previewModeBadge">实时手写拼接</div>
+          </div>
+          <textarea id="previewInput" class="preview-input" rows="2" placeholder="输入任意中英文和数字，实时看看自己字迹排出来的效果..."></textarea>
+          <div class="preview-stage" id="previewStage"></div>
+          <div class="preview-foot">
+            <span class="preview-note" id="previewNote">蓝色高亮 = 你亲笔写的字，浅灰 = 暂未写（生成时自动由开源手写体兜底）</span>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Build & Export Modal -->
+  <div class="modal-backdrop hidden" id="buildModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">✨ 生成你的专属字体 (.ttf)</h2>
+          <p class="modal-sub">无需导出图片或上传，直接用已自动同步到 Mac 的笔迹编译真实字体文件</p>
+        </div>
+        <button class="icon-close" id="btnCloseBuild" type="button" aria-label="关闭">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-row">
+          <label class="field-label" for="fontNameInput">字体名称（建议使用英文字母，安装兼容性最好）</label>
+          <input type="text" id="fontNameInput" class="text-input" value="SheylaHand" placeholder="例如 SheylaHand" />
+        </div>
+
+        <div class="form-row">
+          <label class="field-label">字库模式</label>
+          <div class="mode-cards">
+            <label class="mode-card" id="modeCardMerge">
+              <input type="radio" name="buildMode" value="merge" disabled />
+              <div class="mode-card-title">合并本地底库（可选）</div>
+              <div class="mode-card-desc">把获准修改的 .ttf 字体放入 base_fonts 后刷新。没写过的字会沿用底库字形，不是 AI 扩字。</div>
+            </label>
+            <label class="mode-card active" id="modeCardPure">
+              <input type="radio" name="buildMode" value="pure" checked />
+              <div class="mode-card-title">纯亲笔轻量版</div>
+              <div class="mode-card-desc">仅包含你亲手写过的字符（文件极小，约几十 KB，适合检验纯手写效果）</div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-row hidden" id="baseFontRow">
+          <label class="field-label" for="baseFontSelect">本地底库（请确认授权）</label>
+          <select id="baseFontSelect" class="select-input"></select>
+        </div>
+
+        <details class="tune-details">
+          <summary>精细排版微调（可选：中英比例 / 基线 / 字距）</summary>
+          <div class="tune-grid">
+            <label class="tune-item">
+              <span>英文/数字大小比例 <strong id="valLatinScale">1.00</strong></span>
+              <input type="range" id="optLatinScale" min="0.75" max="1.25" step="0.02" value="1.00" />
+            </label>
+            <label class="tune-item">
+              <span>汉字大小比例 <strong id="valCjkScale">1.00</strong></span>
+              <input type="range" id="optCjkScale" min="0.80" max="1.20" step="0.02" value="1.00" />
+            </label>
+            <label class="tune-item">
+              <span>上下基线微调 <strong id="valBaseline">0</strong></span>
+              <input type="range" id="optBaseline" min="-80" max="80" step="5" value="0" />
+            </label>
+            <label class="tune-item">
+              <span>字间距微调 <strong id="valSpacing">0</strong></span>
+              <input type="range" id="optSpacing" min="-60" max="100" step="5" value="0" />
+            </label>
+          </div>
+        </details>
+
+        <button class="btn btn-primary btn-block btn-lg" id="btnRunBuild" type="button">
+          ✨ 立即编译生成 .ttf 字体
+        </button>
+
+        <!-- Build Result Box -->
+        <div class="build-result hidden" id="buildResultBox">
+          <div class="result-headline" id="resultHeadline">🎉 字体生成成功！</div>
+          <div class="result-meta" id="resultMeta"></div>
+
+          <div class="result-live-box">
+            <div class="result-live-label">真实 .ttf 字体渲染试打区（可直接编辑测试）：</div>
+            <textarea id="ttfTestArea" class="ttf-test-area" rows="3"></textarea>
+          </div>
+
+          <div class="result-actions">
+            <a class="btn btn-primary" id="btnInstallIpad" href="#">📲 一键安装到 iPad</a>
+            <a class="btn btn-soft" id="btnDownloadTtf" href="#" download>📥 下载 .ttf 文件</a>
+            <button class="btn btn-outline" id="btnRevealMac" type="button">💻 在 Mac 访达打开</button>
+          </div>
+          <p class="ipad-install-tip">
+            iPad 安装说明：点击「一键安装到 iPad」→ 允许下载描述文件 → 打开 iPad「设置 → 通用 → VPN 与设备管理」点安装，即可在 GoodNotes、Procreate、剪映、Keynote 中使用。
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connect / QR Modal -->
+  <div class="modal-backdrop hidden" id="connectModal">
+    <div class="modal-sheet modal-sm">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">📱 iPad 扫码直连（免传文件）</h2>
+          <p class="modal-sub">确保 iPad 和这台 Mac 连在同一个 Wi-Fi 下，用 iPad 相机扫码即可直接开写</p>
+        </div>
+        <button class="icon-close" id="btnCloseConnect" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body connect-body">
+        <div class="qr-box" id="qrBox">加载二维码中...</div>
+        <div class="lan-url-box">
+          <code id="lanUrlText">http://...</code>
+          <button class="btn btn-soft btn-sm" id="btnCopyUrl" type="button">复制网址</button>
+        </div>
+        <ul class="connect-tips">
+          <li>每写完一个字，<strong>自动实时保存</strong>到你的 Mac 本地文件夹，不用 AirDrop、不用导出上传。</li>
+          <li>写累了随时关掉网页，下次扫同一个地址继续接着写。</li>
+          <li>点「✨ 生成字体」后，直接把 <code>.ttf</code> 存到 Mac 并且可一键安装到 iPad。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=3"></script>
+</body>
+</html>

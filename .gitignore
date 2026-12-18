@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env*
+data/
+output/
+base_fonts/
+ai_expand/
+*.ttf
+*.otf
+*.mobileconfig
+*.safetensors
